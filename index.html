@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>豹紋守宮飼養大冒險 - 3D 教育電玩</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; font-family: "Microsoft JhengHei", sans-serif;
+      background: #1b2430;
+    }
+    #game-canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* 左上角狀態列 */
+    #hud {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: rgba(25, 32, 45, 0.85); color: #fff;
+      padding: 12px 16px; border-radius: 14px;
+      border: 2px solid #c9a76b; backdrop-filter: blur(4px);
+      font-size: 15px; line-height: 1.6;
+    }
+    #hud span.highlight { color: #f4cb69; font-weight: bold; }
+    #owl-help-btn {
+      margin-top: 6px; padding: 7px 10px; border: 1px solid #d9c18c; border-radius: 6px;
+      background: #f2dfb6; color: #3d392f; font-weight: bold; cursor: pointer;
+    }
+    #owl-message {
+      display: none; position: fixed; top: 16px; right: 16px; z-index: 20; width: min(320px, calc(100vw - 32px));
+      padding: 13px 15px; border: 2px solid #d5b66d; border-radius: 12px; color: #3b3429;
+      background: rgba(255, 249, 231, 0.96); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.22); line-height: 1.55;
+    }
+
+    /* 底部操作提示 */
+    #guide-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 10; background: rgba(0, 0, 0, 0.68); color: #f8fafc;
+      padding: 8px 18px; border-radius: 999px; font-size: 14px;
+      white-space: nowrap; pointer-events: none;
+    }
+
+    /* 手機虛擬方向鍵 */
+    #mobile-controls {
+      position: fixed; bottom: 54px; left: 18px; z-index: 15;
+      display: grid; grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 46px); gap: 6px;
+    }
+    .dpad-btn {
+      background: rgba(255, 255, 255, 0.25); color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 12px;
+      font-size: 18px; font-weight: bold; cursor: pointer;
+    }
+    .dpad-btn:active { background: rgba(167, 139, 250, 0.75); }
+
+    /* 通用全螢幕覆蓋層（開場／結局） */
+    .overlay-screen {
+      position: fixed; inset: 0; z-index: 30;
+      background: radial-gradient(circle at center, rgba(38, 30, 58, 0.94), rgba(15, 18, 28, 0.98));
+      color: #fff; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      padding: 24px;
+    }
+    #end-screen.celebration-screen {
+      justify-content: flex-end;
+      padding-bottom: 26px;
+      background: linear-gradient(180deg, rgba(20, 32, 28, 0.02) 35%, rgba(20, 32, 28, 0.74) 100%);
+      pointer-events: none;
+    }
+    #end-screen.celebration-screen .overlay-card {
+      max-width: 640px;
+      padding: 18px 24px;
+      background: rgba(26, 39, 34, 0.91);
+      border-color: #e9c873;
+      pointer-events: auto;
+    }
+    .overlay-card {
+      max-width: 560px; width: 100%; max-height: calc(100vh - 32px); overflow-y: auto;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid #c084fc; border-radius: 20px; padding: 28px;
+    }
+    .overlay-card h1 { margin-top: 0; color: #f3e8ff; font-size: 28px; }
+    .overlay-card p { line-height: 1.7; color: #e2e8f0; font-size: 16px; }
+    .primary-btn {
+      margin-top: 16px; padding: 12px 32px; font-size: 18px; font-weight: bold;
+      color: #1e1b4b; background: linear-gradient(135deg, #fde047, #f59e0b);
+      border: none; border-radius: 999px; cursor: pointer;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+    }
+    .primary-btn:hover { transform: scale(1.04); }
+    .character-options {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px;
+      margin: 18px 0 8px; text-align: left;
+    }
+    .character-options label { display: grid; gap: 5px; color: #f3eadb; font-size: 13px; }
+    .character-options select, .character-options input {
+      min-width: 0; width: 100%; height: 38px; border: 1px solid #d5c1a0; border-radius: 6px;
+      padding: 5px 8px; color: #26332e; background: #fffaf0; font: inherit;
+    }
+    .character-options input[type="color"] { padding: 3px; cursor: pointer; }
+
+    /* 問答彈窗 */
+    #quiz-modal {
+      position: fixed; inset: 0; z-index: 25;
+      background: rgba(0, 0, 0, 0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .quiz-box {
+      max-width: 540px; width: 100%; background: #ffffff; color: #1e293b;
+      border-radius: 20px; padding: 22px; border: 4px solid #8b5cf6;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    }
+    .quiz-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .gecko-badge {
+      background: #ede9fe; color: #5b21b6; font-weight: bold;
+      padding: 4px 12px; border-radius: 999px; font-size: 14px;
+    }
+    #hint-btn {
+      background: #fef08a; color: #854d0e; border: 2px solid #eab308;
+      border-radius: 999px; padding: 5px 12px; font-weight: bold; cursor: pointer;
+    }
+    #question-text { font-size: 18px; font-weight: bold; margin: 10px 0 14px; line-height: 1.5; }
+    .option-btn {
+      display: block; width: 100%; text-align: left;
+      padding: 11px 14px; margin-bottom: 9px; border-radius: 12px;
+      border: 2px solid #cbd5e1; background: #f8fafc;
+      font-size: 15px; cursor: pointer; transition: 0.15s;
+    }
+    .option-btn:hover { border-color: #8b5cf6; background: #f5f3ff; }
+    #hint-box {
+      display: none; margin-top: 10px; padding: 10px 12px;
+      background: #fef9c3; border-left: 4px solid #eab308;
+      border-radius: 8px; font-size: 14px; color: #713f12;
+    }
+    #feedback-msg {
+      margin-top: 10px; font-weight: bold; font-size: 15px; min-height: 22px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 開場畫面 -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="overlay-card">
+      <h1>🦎 豹紋守宮飼養大冒險</h1>
+      <p>
+        歡迎來到爬蟲知識小鎮！請操作身穿<strong>紫白條紋毛衣的小女孩</strong>，
+        穿越沙漠、雨林與街道，拜訪七位豹紋守宮夥伴：<br>
+        <strong>超級雪花、川普白化、惡魔白酒、土匪、黑夜與兩位守宮朋友</strong><br>
+        每位提問者有兩道照護題，共 14 題；完成該關題目後，前往唯一出口繼續冒險！通關時五種指定品系會一起歡呼。
+      </p>
+      <div class="character-options" aria-label="角色造型設定">
+        <label>上衣顏色<input id="sweater-color" type="color" value="#7656a7"></label>
+        <label>裙／褲顏色<input id="bottom-color" type="color" value="#25252b"></label>
+        <label>髮型<select id="hairstyle"><option value="bob">短髮</option><option value="ponytail">馬尾</option><option value="braids">雙辮</option></select></label>
+        <label>下身款式<select id="bottom-style"><option value="skirt">裙子</option><option value="pants">長褲</option></select></label>
+      </div>
+      <p style="font-size: 14px; color: #cbd5e1;">
+        操作方式：滑鼠點地移動 ／ ↑↓ 前進與後退、←→ 轉向 ／ 手機使用左下方向鍵
+      </p>
+      <button id="start-btn" class="primary-btn">開始冒險</button>
+    </div>
+  </div>
+
+  <!-- 結局畫面 -->
+  <div id="end-screen" class="overlay-screen" style="display: none;">
+    <div class="overlay-card">
+      <h1 id="end-title">🎉 恭喜通關！</h1>
+      <p id="end-desc"></p>
+      <button id="restart-btn" class="primary-btn">再玩一次</button>
+    </div>
+  </div>
+
+  <!-- 左上角進度列 -->
+  <div id="hud">
+    <div>已回答：<span id="progress-text" class="highlight">0 / 14</span> 題</div>
+    <div>目前得分：<span id="score-text" class="highlight">0</span> 分</div>
+    <div>目前目標：<span id="target-text" class="highlight">靠近任一隻守宮</span></div>
+    <button id="owl-help-btn" type="button">🦉 貓頭鷹提示 (H)</button>
+  </div>
+  <div id="owl-message" role="status" aria-live="polite"></div>
+
+  <!-- 底部提示 -->
+  <div id="guide-bar">點擊地面移動角色，↑↓ 前進/後退，←→ 轉向</div>
+
+  <!-- 手機虛擬方向鍵 -->
+  <div id="mobile-controls">
+    <div></div>
+    <button class="dpad-btn" data-key="ArrowUp">▲</button>
+    <div></div>
+    <button class="dpad-btn" data-key="ArrowLeft">◀</button>
+    <button class="dpad-btn" data-key="ArrowDown">▼</button>
+    <button class="dpad-btn" data-key="ArrowRight">▶</button>
+  </div>
+
+  <!-- 問答彈窗 -->
+  <div id="quiz-modal">
+    <div class="quiz-box">
+      <div class="quiz-header">
+        <span id="gecko-name" class="gecko-badge">超級雪花守宮 提問中</span>
+        <button id="hint-btn">💡 呼叫飼養小幫手提示</button>
+      </div>
+      <div id="question-text">題目載入中...</div>
+      <div id="options-container"></div>
+      <div id="hint-box"></div>
+      <div id="feedback-msg"></div>
+    </div>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
+  <!-- 載入 Three.js 遊戲模組 -->
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
